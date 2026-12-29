@@ -44,4 +44,5 @@ targets:
 schemes:
   SkinSketch:
     build: { targets: { SkinSketch: all, SkinSketchUITests: [test] } }
-    test: { targets: [SkinSketchUITests] }
+    # Attaching the debugger times out on cloud runners.
+    test: { targets: [SkinSketchUITests], debugEnabled: false }

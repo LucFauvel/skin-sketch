@@ -31,9 +31,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen
+      - name: Boot the simulator fully before testing
+        run: xcrun simctl bootstatus 'iPhone 17 Pro' -b
       - run: >
           xcodebuild test -project SkinSketch.xcodeproj -scheme SkinSketch
           -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+          -parallel-testing-enabled NO
           -resultBundlePath build/Tests.xcresult
       - if: always()
         run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
