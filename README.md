@@ -31,13 +31,13 @@ Day to day, build on Linux with [xtool](https://github.com/xtool-org/xtool) (nee
 
 Apple's licence allows its SDK only on Apple computers, so published builds always come from CI.
 
-`CI` runs the geometry tests on every push. It does not compile the app.
+`CI` runs the geometry tests and compiles the app for iPhone on every pull request. It never publishes.
 
 `Simulator` walks the sample forearm through the app and uploads screenshots. It is slow, so it only runs
 when started from the Actions tab or when a pull request gets the `simulator` label. Run it before a
 release or after changing screens. The simulator cannot scan.
 
-`TestFlight` is started by hand from the Actions tab. It needs a paid Apple Developer account and:
+`TestFlight` is started by hand from the Actions tab, and only from `master`. It needs a paid Apple Developer account and:
 
 1. An app record in App Store Connect with the bundle ID from `project.yml` (`com.dashfeed.skinsketch`; change it there if taken).
 2. An App Store Connect API key with the Admin role.

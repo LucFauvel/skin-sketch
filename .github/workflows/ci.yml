@@ -9,7 +9,7 @@ on:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
-# Only quick checks. Compile the app locally with dev/ios build; TestFlight compiles it again to publish.
+# Tests and compiles only. Publishing is the separate TestFlight workflow, started by hand from master.
 jobs:
   geometry:
     runs-on: ubuntu-latest
@@ -17,3 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path LimbKit
+
+  device-build:
+    runs-on: macos-26-intel # rarely has a queue, unlike arm64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/generate-project.sh
+      - run: >
+          xcodebuild build -project SkinSketch.xcodeproj -scheme SkinSketch
+          -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
