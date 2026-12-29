@@ -28,7 +28,7 @@ Run the geometry tests without a Mac:
 
 1. An app record in App Store Connect with the bundle ID from `project.yml` (`com.dashfeed.skinsketch`; change it there if taken).
 2. An App Store Connect API key with the Admin role.
-3. Repository secrets `ASC_KEY_P8` (contents of the `.p8` file), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`.
+3. A GitHub environment named `TestFlight` with the secrets `ASC_KEY_P8` (contents of the `.p8` file), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`.
 
 ## Limits of the flat view
 
