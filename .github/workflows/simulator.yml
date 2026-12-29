@@ -13,17 +13,18 @@ env:
 jobs:
   simulator-test:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'simulator'
-    runs-on: macos-26 # Intel runners are too slow for the simulator; tests time out before the app opens
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
-      SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app # same iOS SDK as dev/ios
+      SIMULATOR: platform=iOS Simulator,name=iPhone 18 Pro
     steps:
       - uses: actions/checkout@v4
       - run: scripts/generate-project.sh
       - name: Compile
         run: xcodebuild build-for-testing $BUILD -destination "$SIMULATOR"
       - name: Boot the simulator
-        run: xcrun simctl bootstatus 'iPhone 17 Pro' -b
+        run: xcrun simctl bootstatus 'iPhone 18 Pro' -b
       - name: Test
         run: >
           xcodebuild test-without-building $BUILD -destination "$SIMULATOR"

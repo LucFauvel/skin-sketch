@@ -6,5 +6,6 @@ ADD --checksum=sha256:7cab2f13ae19225909b64b3a82db4018f360ce54dd75f59de6865e64ea
 # AppImages mount themselves with FUSE, which containers lack, so unpack it.
 RUN cd /opt && chmod +x xtool.AppImage && ./xtool.AppImage --appimage-extract >/dev/null && rm xtool.AppImage \
     && chmod -R a+rX squashfs-root && ln -s /opt/squashfs-root/AppRun /usr/local/bin/xtool
+RUN userdel ubuntu
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]

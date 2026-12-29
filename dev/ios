@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the app on Linux with xtool and runs it on an iPhone plugged in over USB.
 #   dev/ios login               sign in to Apple once (choose "API Key")
-#   dev/ios sdk ~/Xcode.xip     install Apple's SDK once, from Xcode 27.1
+#   dev/ios sdk ~/Xcode.xip     install Apple's SDK once, from the Xcode .xip
 #   dev/ios build               compile only
 #   dev/ios run                 compile, install and open on the iPhone
 #   dev/ios xtool <args>        anything else

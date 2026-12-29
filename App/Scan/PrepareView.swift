@@ -38,6 +38,9 @@ struct PrepareView: View {
             controls
         }
         .toolbar {
+            if !project.isSample {
+                ShareLink("Share 3D scan", item: store.files(project.id).scan)
+            }
             Button("Done") { finish() }.disabled(result == nil || working)
         }
         .task(id: options) { await update() }
