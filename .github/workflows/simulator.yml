@@ -1,0 +1,35 @@
+name: Simulator
+# Slow, so only on request: start it from the Actions tab, or add the "simulator" label to a pull request.
+on:
+  workflow_dispatch:
+  pull_request: { types: [labeled] }
+permissions: { contents: read }
+
+env:
+  BUILD: >-
+    -project SkinSketch.xcodeproj -scheme SkinSketch
+    COMPILER_INDEX_STORE_ENABLE=NO
+
+jobs:
+  simulator-test:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'simulator'
+    runs-on: macos-26 # Intel runners are too slow for the simulator; tests time out before the app opens
+    timeout-minutes: 40
+    env:
+      SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/generate-project.sh
+      - name: Compile
+        run: xcodebuild build-for-testing $BUILD -destination "$SIMULATOR"
+      - name: Boot the simulator
+        run: xcrun simctl bootstatus 'iPhone 17 Pro' -b
+      - name: Test
+        run: >
+          xcodebuild test-without-building $BUILD -destination "$SIMULATOR"
+          -parallel-testing-enabled NO -resultBundlePath build/Tests.xcresult
+      - if: always() && hashFiles('build/Tests.xcresult/**') != ''
+        run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
+      - if: always() && hashFiles('build/screenshots/**') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: build/screenshots }

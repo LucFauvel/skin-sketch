@@ -22,7 +22,11 @@ Run the geometry tests without a Mac:
 
 ## Builds
 
-`CI` compiles the app and uploads simulator screenshots as an artifact. The simulator cannot scan.
+`CI` tests the geometry and compiles the app for iPhone on every push.
+
+`Simulator` walks the sample forearm through the app and uploads screenshots. It is slow, so it only runs
+when started from the Actions tab or when a pull request gets the `simulator` label. Run it before a
+release or after changing screens. The simulator cannot scan.
 
 `TestFlight` is started by hand from the Actions tab. It needs a paid Apple Developer account and:
 
