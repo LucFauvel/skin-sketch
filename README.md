@@ -1,0 +1,36 @@
+# Skin Sketch
+
+Scan a client's arm or leg with an iPhone or iPad Pro, then design the tattoo later on a flat,
+true-size picture of their skin and see it wrapped around the 3D limb.
+
+1. **Scan**: Apple's Object Capture (camera and LiDAR) photographs the limb and builds a textured model on the device.
+2. **Trim**: cut the scan down to the limb and turn it so the tattoo's centre is on the vertical line.
+3. **Design**: draw with Apple Pencil or a finger, or import artwork and place it. Sizes are real millimetres.
+4. **Export**: true-size stencil PDF (normal or mirrored) or a transparent 300 dpi PNG.
+
+Scans stay on the device. There is no server.
+
+## Layout
+
+- `LimbKit/`: turns a scanned mesh into a flat canvas. Plain Swift, no Apple frameworks, tested on Linux.
+- `App/`: the SwiftUI app. `AppUITests/`: walks the sample forearm through the whole flow.
+- `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) definition; the `.xcodeproj` is generated, not committed.
+
+Run the geometry tests without a Mac:
+
+    docker run --rm -v "$PWD/LimbKit:/src" -w /src swift:6.1 swift test --scratch-path /tmp/build
+
+## Builds
+
+`CI` compiles the app and uploads simulator screenshots as an artifact. The simulator cannot scan.
+
+`TestFlight` is started by hand from the Actions tab. It needs a paid Apple Developer account and:
+
+1. An app record in App Store Connect with the bundle ID from `project.yml` (`com.dashfeed.skinsketch`; change it there if taken).
+2. An App Store Connect API key with the Admin role.
+3. Repository secrets `ASC_KEY_P8` (contents of the `.p8` file), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`.
+
+## Limits of the flat view
+
+Skin does not flatten perfectly. Lengths are exact along the centre line and around every ring; slanted
+shapes far from the centre line get skewed where the limb tapers. Centre the tattoo and check the 3D view.
