@@ -37,9 +37,8 @@ struct LimbPreview: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SCNView, context: Context) {
-        let key = [surface.points.first, surface.points.last, surface.points[surface.points.count / 2]]
-        if context.coordinator.key != key {
-            context.coordinator.key = key
+        if context.coordinator.points != surface.points {
+            context.coordinator.points = surface.points
             context.coordinator.node.removeFromParentNode()
             context.coordinator.node = makeNode()
             view.scene?.rootNode.addChildNode(context.coordinator.node)
@@ -51,7 +50,7 @@ struct LimbPreview: UIViewRepresentable {
 
     final class Coordinator {
         var node = SCNNode()
-        var key: [SIMD3<Float>?] = []
+        var points: [SIMD3<Float>] = []
     }
 
     private func makeNode() -> SCNNode {
