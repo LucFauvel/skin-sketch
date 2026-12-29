@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [master]
+    paths-ignore: ["**.md", LICENSE]
+  pull_request:
+    paths-ignore: ["**.md", LICENSE]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  BUILD: >-
+    -project SkinSketch.xcodeproj -scheme SkinSketch
+    COMPILER_INDEX_STORE_ENABLE=NO
+
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path LimbKit
+
+  device-build:
+    runs-on: macos-26-intel # rarely has a queue, unlike arm64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/generate-project.sh
+      # The simulator build leaves out the scanning code, so compile for a real device too.
+      - run: xcodebuild build $BUILD -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO

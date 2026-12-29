@@ -1,0 +1,37 @@
+name: TestFlight
+on: workflow_dispatch
+permissions: { contents: read }
+
+jobs:
+  upload:
+    runs-on: macos-26
+    environment: TestFlight # holds the signing secrets
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/generate-project.sh
+      - name: Archive
+        # Signed at export, so that no registered development device is needed.
+        run: >
+          xcodebuild archive -project SkinSketch.xcodeproj -scheme SkinSketch
+          -destination 'generic/platform=iOS' -archivePath build/SkinSketch.xcarchive
+          CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO
+      - name: Sign and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY" > "$key"
+          plutil -create xml1 build/export.plist
+          plutil -insert method -string app-store-connect build/export.plist
+          plutil -insert destination -string upload build/export.plist
+          plutil -insert signingStyle -string automatic build/export.plist
+          plutil -insert teamID -string "$TEAM_ID" build/export.plist
+          xcodebuild -exportArchive -archivePath build/SkinSketch.xcarchive \
+            -exportOptionsPlist build/export.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
