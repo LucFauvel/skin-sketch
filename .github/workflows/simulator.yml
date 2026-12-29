@@ -13,18 +13,17 @@ env:
 jobs:
   simulator-test:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'simulator'
-    runs-on: xcode-27
+    runs-on: macos-26 # xcode-27 runners were never free; Apple requires Xcode 27 from April 2027
     timeout-minutes: 40
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app # same iOS SDK as dev/ios
-      SIMULATOR: platform=iOS Simulator,name=iPhone 18 Pro
+      SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro
     steps:
       - uses: actions/checkout@v4
       - run: scripts/generate-project.sh
       - name: Compile
         run: xcodebuild build-for-testing $BUILD -destination "$SIMULATOR"
       - name: Boot the simulator
-        run: xcrun simctl bootstatus 'iPhone 18 Pro' -b
+        run: xcrun simctl bootstatus 'iPhone 17 Pro' -b
       - name: Test
         run: >
           xcodebuild test-without-building $BUILD -destination "$SIMULATOR"
