@@ -1,12 +1,21 @@
 name: CI
 on:
-  push: { branches: [master] }
+  push:
+    branches: [master]
+    paths-ignore: ["**.md", LICENSE]
   pull_request:
+    paths-ignore: ["**.md", LICENSE]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
-# Intel Macs because the arm64 runners were too oversubscribed to pick jobs up.
+env:
+  BUILD: >-
+    -project SkinSketch.xcodeproj -scheme SkinSketch
+    COMPILER_INDEX_STORE_ENABLE=NO
+
+# Intel Macs by default because GitHub often has no arm64 one free. When it does they are faster:
+# set the repository variable MAC_RUNNER to macos-26 to use them.
 jobs:
   geometry:
     runs-on: ubuntu-latest
@@ -16,29 +25,32 @@ jobs:
       - run: swift test --package-path LimbKit
 
   device-build:
-    runs-on: macos-26-intel
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen
+      - run: scripts/generate-project.sh
       # The simulator build leaves out the scanning code, so compile for a real device too.
-      - run: >
-          xcodebuild build -project SkinSketch.xcodeproj -scheme SkinSketch
-          -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+      - run: xcodebuild build $BUILD -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 
   simulator-test:
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-26-intel' }}
+    timeout-minutes: 40
+    env:
+      SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen
-      - name: Boot the simulator fully before testing
-        run: xcrun simctl bootstatus 'iPhone 17 Pro' -b
-      - run: >
-          xcodebuild test -project SkinSketch.xcodeproj -scheme SkinSketch
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
-          -parallel-testing-enabled NO
-          -resultBundlePath build/Tests.xcresult
+      - name: Start booting the simulator, which carries on while the app compiles
+        run: xcrun simctl boot 'iPhone 17 Pro'
+      - run: scripts/generate-project.sh
+      - name: Compile
+        run: xcodebuild build-for-testing $BUILD -destination "$SIMULATOR"
+      - name: Wait for the simulator
+        run: xcrun simctl bootstatus 'iPhone 17 Pro'
+      - name: Test
+        run: >
+          xcodebuild test-without-building $BUILD -destination "$SIMULATOR"
+          -parallel-testing-enabled NO -resultBundlePath build/Tests.xcresult
       - if: always()
         run: xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
       - if: always()

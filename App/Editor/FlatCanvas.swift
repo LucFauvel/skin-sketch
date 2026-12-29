@@ -18,7 +18,8 @@ struct FlatCanvas: UIViewRepresentable {
     }
 }
 
-/// A PencilKit canvas with the skin photo and placed art underneath, zooming together.
+/// A see-through PencilKit canvas over the skin photo and placed art. They are siblings kept in step by
+/// hand: anything inserted into the canvas itself ends up covering the ink.
 final class FlatCanvasView: UIView, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
     private let model: EditorModel
     private let canvas = PKCanvasView()
@@ -45,7 +46,6 @@ final class FlatCanvasView: UIView, PKCanvasViewDelegate, UIGestureRecognizerDel
         canvas.drawingPolicy = UIDevice.current.userInterfaceIdiom == .pad ? .default : .anyInput
         canvas.tool = PKInkingTool(.pen, color: .black, width: 4)
         canvas.accessibilityIdentifier = "flatCanvas"
-        addSubview(canvas)
 
         backing.bounds = CGRect(origin: .zero, size: model.canvasSize)
         backing.layer.anchorPoint = .zero
@@ -55,7 +55,8 @@ final class FlatCanvasView: UIView, PKCanvasViewDelegate, UIGestureRecognizerDel
         let skin = UIImageView(image: model.skin)
         skin.frame = backing.bounds
         backing.addSubview(skin)
-        canvas.insertSubview(backing, at: 0)
+        addSubview(backing)
+        addSubview(canvas)
         model.canvas = canvas
 
         toolPicker.colorUserInterfaceStyle = .light
@@ -100,9 +101,16 @@ final class FlatCanvasView: UIView, PKCanvasViewDelegate, UIGestureRecognizerDel
         let zoom = scrollView.zoomScale
         let size = CGSize(width: model.canvasSize.width * zoom, height: model.canvasSize.height * zoom)
         if scrollView.contentSize != size { scrollView.contentSize = size }
-        backing.transform = CGAffineTransform(scaleX: zoom, y: zoom)
         let x = max((scrollView.bounds.width - size.width) / 2, 0), y = max((scrollView.bounds.height - size.height) / 2, 0)
         scrollView.contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+        alignBacking()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { alignBacking() }
+
+    private func alignBacking() {
+        backing.transform = CGAffineTransform(scaleX: canvas.zoomScale, y: canvas.zoomScale)
+        backing.layer.position = CGPoint(x: -canvas.contentOffset.x, y: -canvas.contentOffset.y)
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {

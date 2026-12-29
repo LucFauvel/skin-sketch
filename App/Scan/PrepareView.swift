@@ -22,9 +22,13 @@ struct PrepareView: View {
         VStack(spacing: 0) {
             ZStack {
                 if let result, let skin {
-                    ViewThatFits(in: .horizontal) {
-                        HStack { preview(result, skin).frame(minWidth: 300); flat(skin).frame(minWidth: 300) }
-                        VStack { preview(result, skin); flat(skin) }
+                    GeometryReader { space in
+                        let layout = space.size.width > space.size.height
+                            ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                        layout {
+                            LimbPreview(surface: result.surface, texture: skin)
+                            flat(skin).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 }
                 if let failure { ContentUnavailableView("Can't flatten this scan", systemImage: "cube.transparent", description: Text(failure)) }
@@ -38,10 +42,6 @@ struct PrepareView: View {
         }
         .task(id: options) { await update() }
         .errorAlert($error)
-    }
-
-    private func preview(_ result: UnwrapResult, _ skin: UIImage) -> some View {
-        LimbPreview(surface: result.surface, texture: skin)
     }
 
     private func flat(_ skin: UIImage) -> some View {

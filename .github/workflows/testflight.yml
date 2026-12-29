@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen
+      - run: scripts/generate-project.sh
       - name: Archive
         # Signed at export, so that no registered development device is needed.
         run: >
