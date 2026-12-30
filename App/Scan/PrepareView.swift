@@ -18,7 +18,6 @@ struct PrepareView: View {
     @State private var working = true
     @State private var failure: String?
     @State private var error: String?
-    @State private var overviews = 0
 
     init(project: TattooProject) {
         self.project = project
@@ -35,15 +34,7 @@ struct PrepareView: View {
                     ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
                 layout {
                     if let model {
-                        ScanPicker(model: model, spot: settings.spot, patch: settings.wraps || working ? nil : result?.patch,
-                                   overviews: overviews, onPick: pick)
-                            .overlay(alignment: .topTrailing) {
-                                if settings.spot != nil {
-                                    Button("Whole scan", systemImage: "arrow.up.left.and.arrow.down.right") { overviews += 1 }
-                                        .buttonStyle(.bordered).background(.bar, in: .capsule).buttonBorderShape(.capsule)
-                                        .padding(8)
-                                }
-                            }
+                        ScanPicker(model: model, spot: settings.spot, patch: settings.wraps || working ? nil : result?.patch, onPick: pick)
                     }
                     if !needsSpot {
                         flat.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -149,10 +140,7 @@ struct PrepareView: View {
         defer { if !Task.isCancelled { working = false } }
         do {
             if flattener == nil {
-                let url = store.files(project.id).scan, sample = project.isSample, imported = project.isImported ?? false
-                let loaded = try await Task.detached(priority: .userInitiated) {
-                    ScanModel(sample ? SampleLimb.forearm() : try ModelLoader.load(url, guessesUnit: imported))
-                }.value
+                let loaded = try await ScanModel.load(project, store.files(project.id))
                 guard flattener == nil else { return }
                 model = loaded
                 flattener = Flattener(loaded.mesh)
@@ -161,12 +149,7 @@ struct PrepareView: View {
             }
             guard let flattener, !needsSpot else { return }
             let current = settings
-            let new: FlatScan
-            if !current.wraps, let spot = current.spot {
-                new = try await flattener.patch(spot)
-            } else {
-                new = try await flattener.wrap(current.unwrap, around: current.spot)
-            }
+            let new = try await flattener.flatten(wraps: current.wraps, spot: current.spot, unwrap: current.unwrap)
             guard !Task.isCancelled else { return }
             result = new
             failure = nil

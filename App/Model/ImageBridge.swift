@@ -16,16 +16,16 @@ extension RGBAImage {
         self.init(width: width, height: height, pixels: buffer)
     }
 
-    var uiImage: UIImage? {
+    func uiImage(_ space: CGColorSpace? = nil) -> UIImage? {
         var copy = pixels
         return copy.withUnsafeMutableBytes { bytes in
-            Self.context(bytes.baseAddress, width, height)?.makeImage().map { UIImage(cgImage: $0) }
+            Self.context(bytes.baseAddress, width, height, space)?.makeImage().map { UIImage(cgImage: $0) }
         }
     }
 
-    private static func context(_ data: UnsafeMutableRawPointer?, _ width: Int, _ height: Int) -> CGContext? {
+    private static func context(_ data: UnsafeMutableRawPointer?, _ width: Int, _ height: Int, _ space: CGColorSpace? = nil) -> CGContext? {
         CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  space: space ?? CGColorSpace(name: CGColorSpace.sRGB)!,
                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
 }
@@ -43,6 +43,6 @@ extension UIImage {
     }
 
     func removingWhite() -> UIImage? {
-        cgImage.flatMap { RGBAImage($0) }?.removingWhite().uiImage
+        cgImage.flatMap { RGBAImage($0) }?.removingWhite().uiImage()
     }
 }

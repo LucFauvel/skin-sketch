@@ -4,6 +4,8 @@ import UIKit
 struct FlatScan {
     let surface: LimbSurface
     let skin: UIImage
+    /// The surface's points where they lie on the scan.
+    let scanPoints: [SIMD3<Float>]
     /// Only when flattening an area.
     let patch: PatchResult?
 }
@@ -15,14 +17,19 @@ actor Flattener {
 
     init(_ mesh: ScannedMesh) { self.mesh = mesh }
 
-    func patch(_ options: PatchOptions) throws -> FlatScan {
-        try Task.checkCancellation()
-        let result = try PatchFlattener.flatten(mesh, options)
-        guard let image = result.skin.uiImage else { throw AppError.badImage }
-        return FlatScan(surface: result.surface, skin: image, patch: result)
+    func flatten(wraps: Bool, spot: PatchOptions?, unwrap: UnwrapOptions) throws -> FlatScan {
+        if !wraps, let spot { return try patch(spot) }
+        return try wrap(unwrap, around: spot)
     }
 
-    func wrap(_ options: UnwrapOptions, around spot: PatchOptions?) throws -> FlatScan {
+    private func patch(_ options: PatchOptions) throws -> FlatScan {
+        try Task.checkCancellation()
+        let result = try PatchFlattener.flatten(mesh, options)
+        guard let image = result.skin.uiImage() else { throw AppError.badImage }
+        return FlatScan(surface: result.surface, skin: image, scanPoints: result.scanPoints, patch: result)
+    }
+
+    private func wrap(_ options: UnwrapOptions, around spot: PatchOptions?) throws -> FlatScan {
         try Task.checkCancellation()
         let radius = spot?.radius ?? 0
         if wrap == nil || wrap?.center != spot?.center || wrap?.radius != radius {
@@ -30,7 +37,7 @@ actor Flattener {
             wrap = (spot?.center, radius, try LimbUnwrapper(mesh: part))
         }
         let result = try wrap!.unwrapper.unwrap(options)
-        guard let image = result.skin.uiImage else { throw AppError.badImage }
-        return FlatScan(surface: result.surface, skin: image, patch: nil)
+        guard let image = result.skin.uiImage() else { throw AppError.badImage }
+        return FlatScan(surface: result.surface, skin: image, scanPoints: result.scanPoints, patch: nil)
     }
 }

@@ -7,7 +7,9 @@ true-size picture of their skin and see it wrapped around the 3D model.
    The app recognises the body part from the photos and says which views are still missing.
 2. **Pick the spot**: tap the middle of the tattoo spot on the 3D scan. Only the skin around it is flattened, on any body
    part, and the rest of the room is ignored. **Wrap around** unrolls a whole arm or leg for sleeves.
-3. **Design**: draw with Apple Pencil or a finger, or import artwork and place it. Sizes are real millimetres.
+3. **Design**: draw with Apple Pencil or a finger, or import artwork and place it: Procreate, Photoshop,
+   Illustrator, PDF, SVG or any normal picture. Sizes are real millimetres. **On body** shows the design on the skin,
+   close up or on the full scan.
 4. **Export**: true-size stencil PDF (normal or mirrored) or a transparent 300 dpi PNG.
 
 Scans stay on the device. There is no server.
@@ -15,7 +17,7 @@ Scans stay on the device. There is no server.
 ## Layout
 
 - `LimbKit/`: turns a scanned mesh into a flat canvas. Plain Swift, no Apple frameworks, tested on Linux.
-- `App/`: the SwiftUI app. `AppUITests/`: walks the sample forearm through the whole flow.
+- `App/`: the SwiftUI app. `AppTests/`: opens one file of every artwork format. `AppUITests/`: walks the sample forearm through the whole flow.
 - `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) definition; the `.xcodeproj` is generated, not committed.
 
 Run the geometry tests without a Mac:

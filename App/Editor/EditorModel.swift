@@ -16,6 +16,11 @@ final class EditorModel {
     private(set) var artworks: [Artwork]
     private(set) var images: [UUID: UIImage] = [:]
     private(set) var composite: UIImage
+    /// The design without skin, only kept up to date while the full scan shows it.
+    private(set) var ink: UIImage?
+    var showsFullScan = false { didSet { refreshInk() } }
+    /// A file is being read.
+    private(set) var isImporting = false
     var selection: UUID?
     var mode = EditorMode.draw
     var error: String?
@@ -48,11 +53,13 @@ final class EditorModel {
         changed()
     }
 
-    func addArtwork(_ data: Data) {
-        guard let image = UIImage(data: data)?.normalized() else {
-            error = AppError.badImage.localizedDescription
-            return
-        }
+    func addArtwork(_ data: Data) async {
+        isImporting = true
+        defer { isImporting = false }
+        do { place(try await ArtworkLoader.load(data)) } catch { self.error = error.localizedDescription }
+    }
+
+    private func place(_ image: UIImage) {
         let aspect = image.size.height / image.size.width
         let width = min(Double(surface.widthMM) * 0.35, Double(surface.heightMM) * 0.6 / aspect)
         let art = Artwork(x: Double(surface.widthMM) / 2, y: Double(surface.heightMM) / 2, width: width, aspect: aspect)
@@ -111,7 +118,11 @@ final class EditorModel {
     }
 
     private func refresh() {
-        let longest = max(canvasSize.width, canvasSize.height)
-        composite = design.render(skin: skin, scale: min(2, 4096 / longest))
+        composite = design.render(skin: skin, scale: previewScale)
+        refreshInk()
     }
+
+    private func refreshInk() { ink = showsFullScan ? design.render(skin: nil, scale: previewScale) : nil }
+
+    private var previewScale: CGFloat { min(2, 4096 / max(canvasSize.width, canvasSize.height)) }
 }

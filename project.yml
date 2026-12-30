@@ -32,6 +32,15 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  SkinSketchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests, { path: LimbKit/Tests/LimbKitTests/Fixtures, excludes: [NOTICE.txt] }]
+    dependencies: [{ target: SkinSketch }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dashfeed.skinsketch.tests
+        GENERATE_INFOPLIST_FILE: YES
   SkinSketchUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -43,6 +52,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   SkinSketch:
-    build: { targets: { SkinSketch: all, SkinSketchUITests: [test] } }
+    build: { targets: { SkinSketch: all, SkinSketchTests: [test], SkinSketchUITests: [test] } }
     # Attaching the debugger times out on cloud runners.
-    test: { targets: [SkinSketchUITests], debugEnabled: false, captureScreenshotsAutomatically: false }
+    test: { targets: [SkinSketchTests, SkinSketchUITests], debugEnabled: false, captureScreenshotsAutomatically: false }

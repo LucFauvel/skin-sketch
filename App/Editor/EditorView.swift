@@ -99,17 +99,24 @@ private struct Workspace: View {
             Task {
                 do {
                     guard let data = try await item.loadTransferable(type: Data.self) else { throw AppError.badImage }
-                    model.addArtwork(data)
+                    await model.addArtwork(data)
                 } catch { model.error = error.localizedDescription }
             }
         }
-        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.image]) { result in
-            do {
-                let url = try result.get()
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                model.addArtwork(try Data(contentsOf: url))
-            } catch { model.error = error.localizedDescription }
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: ArtworkLoader.types) { result in
+            Task {
+                do {
+                    let url = try result.get()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    await model.addArtwork(try Data(contentsOf: url, options: .mappedIfSafe))
+                } catch { model.error = error.localizedDescription }
+            }
+        }
+        .overlay {
+            if model.isImporting {
+                ProgressView("Reading artwork").padding(24).background(.regularMaterial, in: .rect(cornerRadius: 16))
+            }
         }
         .sheet(isPresented: $exporting) { ExportView(design: model.design, name: project.name) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.saveNow() } }
@@ -123,11 +130,23 @@ private struct Workspace: View {
     }
 
     private var limb: some View {
-        LimbPreview(surface: model.surface, texture: model.composite)
-            .overlay(alignment: .bottom) {
-                Button("Change area", systemImage: "crop") { changeArea() }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).padding()
+        Group {
+            if let ink = model.ink {
+                FullScanView(project: project, ink: ink)
+            } else {
+                LimbPreview(surface: model.surface, texture: model.composite)
             }
+        }
+        .overlay(alignment: .bottom) {
+            HStack {
+                Button(model.showsFullScan ? "Close-up" : "Full scan",
+                       systemImage: model.showsFullScan ? "plus.magnifyingglass" : "figure.arms.open") { model.showsFullScan.toggle() }
+                    .buttonStyle(.borderedProminent)
+                Button("Change area", systemImage: "crop") { changeArea() }
+                    .buttonStyle(.bordered).background(.bar, in: .capsule)
+            }
+            .buttonBorderShape(.capsule).padding()
+        }
     }
 
     @ViewBuilder
