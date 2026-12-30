@@ -83,13 +83,11 @@ struct PrepareView: View {
                 if settings.spot != nil {
                     LabeledContent("Size") {
                         Slider(value: .init(get: { settings.spot?.radius ?? 0.08 }, set: { settings.spot?.radius = $0 }), in: 0.03...0.3)
-                            .accessibilityLabel("Size")
                     }
                 }
                 if settings.wraps { wrapControls } else {
                     LabeledContent("Turn") {
                         Slider(value: .init(get: { settings.spot?.turn ?? 0 }, set: { settings.spot?.turn = $0 }), in: -.pi ... .pi)
-                            .accessibilityLabel("Turn")
                     }
                     if settings.spot != nil {
                         Text("Tap the scan to move the spot.").font(.footnote).foregroundStyle(.secondary)
@@ -104,11 +102,10 @@ struct PrepareView: View {
 
     @ViewBuilder
     private var wrapControls: some View {
-        LabeledContent("Turn") { Slider(value: $settings.unwrap.frontAngle, in: -.pi ... .pi).accessibilityLabel("Turn") }
-        LabeledContent("Trim bottom") { Slider(value: $settings.unwrap.cropBottom, in: 0...0.45).accessibilityLabel("Trim bottom") }
+        LabeledContent("Turn") { Slider(value: $settings.unwrap.frontAngle, in: -.pi ... .pi) }
+        LabeledContent("Trim bottom") { Slider(value: $settings.unwrap.cropBottom, in: 0...0.45) }
         LabeledContent("Trim top") {
             Slider(value: .init(get: { 1 - settings.unwrap.cropTop }, set: { settings.unwrap.cropTop = 1 - $0 }), in: 0...0.45)
-                .accessibilityLabel("Trim top")
         }
         HStack {
             Button("Flip upside down", systemImage: "arrow.up.arrow.down") { settings.unwrap.flipUp.toggle() }

@@ -21,10 +21,13 @@ final class SampleFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tap the middle of the tattoo spot"].waitForExistence(timeout: 20))
         capture("1b pick a spot")
         app.descendants(matching: .any)["3D scan"].firstMatch.tap()
-        let turn = app.sliders["Turn"]
+        func slider(_ name: String) -> XCUIElement {
+            app.sliders.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+        let turn = slider("Turn")
         XCTAssertTrue(turn.waitForExistence(timeout: 20))
         for position in [0.8, 0.3, 0.6] { turn.adjust(toNormalizedSliderPosition: position) }
-        app.sliders["Size"].adjust(toNormalizedSliderPosition: 0.1)
+        slider("Size").adjust(toNormalizedSliderPosition: 0.1)
         sleep(1)
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
         capture("1c area")
