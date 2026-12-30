@@ -116,4 +116,15 @@ final class PatchTests: XCTestCase {
         let used = mesh.parts[0].indices.map { mesh.parts[0].positions[Int($0)].norm }
         XCTAssertLessThan(used.max()!, 0.054)
     }
+
+    func testTapHitsTheNearSideOfTheArm() throws {
+        let mesh = SampleLimb.forearm()
+        for (eye, sign) in [(Vec3(0, 0.12, 1), Float(1)), (Vec3(0, 0.12, -1), -1)] {
+            let hit = try XCTUnwrap(mesh.hit(from: eye, towards: [0, 0.12, 0]))
+            XCTAssertEqual(hit.point.z * sign, 0.045, accuracy: 0.005)
+            XCTAssertGreaterThan(hit.normal.z * sign, 0.9)
+            XCTAssertNoThrow(try PatchFlattener.flatten(mesh, PatchOptions(center: hit.point, outward: hit.normal, radius: 0.05)))
+        }
+        XCTAssertNil(mesh.hit(from: [0, 0.12, 1], towards: [1, 0.12, 0]))
+    }
 }

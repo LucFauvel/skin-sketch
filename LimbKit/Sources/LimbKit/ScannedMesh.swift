@@ -47,6 +47,31 @@ public struct ScannedMesh: Sendable {
 
     public var parts: [Part]
     public init(parts: [Part]) { self.parts = parts }
+
+    /// First triangle hit going from `start` towards `end`, with its normal turned towards `start`.
+    public func hit(from start: Vec3, towards end: Vec3) -> (point: Vec3, normal: Vec3)? {
+        let ray = (end - start).unit
+        var nearest = Float.infinity, normal = Vec3.zero
+        for part in parts {
+            for t in stride(from: 0, to: part.indices.count - 2, by: 3) {
+                let a = part.positions[Int(part.indices[t])]
+                let ab = part.positions[Int(part.indices[t + 1])] - a, ac = part.positions[Int(part.indices[t + 2])] - a
+                let p = ray.cross(ac), det = ab.dot(p)
+                guard det != 0 else { continue }
+                let s = start - a, u = s.dot(p) / det
+                guard u >= 0, u <= 1 else { continue }
+                let q = s.cross(ab), v = ray.dot(q) / det
+                guard v >= 0, u + v <= 1 else { continue }
+                let distance = ac.dot(q) / det
+                if distance > 0, distance < nearest {
+                    nearest = distance
+                    normal = ab.cross(ac).unit
+                }
+            }
+        }
+        guard nearest.isFinite else { return nil }
+        return (start + ray * nearest, normal.dot(ray) > 0 ? -normal : normal)
+    }
 }
 
 private func abs<V: SIMD>(_ v: V) -> V where V.Scalar == Float {

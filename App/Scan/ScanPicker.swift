@@ -59,6 +59,7 @@ struct ScanPicker: UIViewRepresentable {
         view.defaultCameraController.target = middle
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
         return view
     }
@@ -76,30 +77,30 @@ struct ScanPicker: UIViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(model.mesh) }
 
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let mesh: ScannedMesh
         let body = SCNNode()
         let overlay = SCNNode()
         var shown: [SIMD3<Float>]?
         var center: SIMD3<Float>?
         var onPick: (SIMD3<Float>, SIMD3<Float>) -> Void = { _, _ in }
 
+        init(_ mesh: ScannedMesh) { self.mesh = mesh }
+
         @MainActor @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let view = gesture.view as? SCNView, let camera = view.pointOfView,
-                  let hit = view.hitTest(gesture.location(in: view), options: [
-                      .rootNode: body, .searchMode: SCNHitTestSearchMode.closest.rawValue, .backFaceCulling: false,
-                  ]).first
-            else { return }
-            let p = hit.worldCoordinates, n = hit.worldNormal, eye = camera.presentation.worldPosition
-            let point = SIMD3(p.x, p.y, p.z)
-            var normal = SIMD3(n.x, n.y, n.z)
-            // The artist can only tap the outside of the skin.
-            let view3 = SIMD3(eye.x, eye.y, eye.z) - point
-            if (normal * normal).sum() < 0.5 { normal = view3 }
-            if (normal * view3).sum() < 0 { normal = -normal }
-            onPick(point, normal)
+            guard let view = gesture.view as? SCNView else { return }
+            let at = gesture.location(in: view)
+            func inScene(_ depth: Float) -> SIMD3<Float> {
+                let p = view.unprojectPoint(SCNVector3(Float(at.x), Float(at.y), depth))
+                return SIMD3(p.x, p.y, p.z)
+            }
+            if let hit = mesh.hit(from: inScene(0), towards: inScene(1)) { onPick(hit.point, hit.normal) }
         }
+
+        /// SceneKit's own drag and zoom gestures would otherwise swallow the tap.
+        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
     }
 
     /// Moves in on the spot, facing it.
