@@ -5,7 +5,7 @@ import simd
 
 enum ModelLoader {
     /// Reads a USDZ (or anything Model I/O understands) into plain arrays, in metres.
-    static func load(_ url: URL) throws -> ScannedMesh {
+    static func load(_ url: URL, guessesUnit: Bool) throws -> ScannedMesh {
         let asset = MDLAsset(url: url)
         asset.loadTextures()
         var parts: [ScannedMesh.Part] = []
@@ -39,7 +39,9 @@ enum ModelLoader {
         }
         guard !parts.isEmpty else { throw AppError.noMesh }
 
-        // Model I/O drops the file's unit. Scans made here are in metres; imports are often in cm or mm.
+        // Model I/O drops the file's unit. Scans made here are in metres, however large the room; imports
+        // are often in cm or mm.
+        guard guessesUnit else { return ScannedMesh(parts: parts) }
         let all = parts.lazy.flatMap(\.positions)
         let low = all.reduce(SIMD3<Float>(repeating: .infinity)) { simd_min($0, $1) }
         let high = all.reduce(SIMD3<Float>(repeating: -.infinity)) { simd_max($0, $1) }

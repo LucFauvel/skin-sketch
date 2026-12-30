@@ -29,6 +29,12 @@ public enum UnwrapError: Error { case emptyMesh, tooLittleSurface }
 public struct LimbUnwrapper: Sendable {
     public static let skinPixelsPerMM: Float = 4
 
+    /// Large areas get fewer pixels per mm; unbounded, a room-sized scan needs gigabytes.
+    static func skinSize(widthMM: Float, heightMM: Float) -> (width: Int, height: Int) {
+        let scale = min(skinPixelsPerMM, 4096 / max(widthMM, heightMM), (6_000_000 / max(widthMM * heightMM, 1)).squareRoot())
+        return (max(Int((widthMM * scale).rounded()), 1), max(Int((heightMM * scale).rounded()), 1))
+    }
+
     private struct Sample { var position: Vec3; var area: Float }
 
     private let mesh: ScannedMesh
@@ -333,8 +339,7 @@ public struct LimbUnwrapper: Sendable {
     }
 
     private func bakeSkin(_ s: LimbSurface, color: [SIMD4<Float>], mapW: Int, mapH: Int) -> RGBAImage {
-        let scale = Self.skinPixelsPerMM
-        let width = max(Int((s.widthMM * scale).rounded()), 1), height = max(Int((s.heightMM * scale).rounded()), 1)
+        let (width, height) = Self.skinSize(widthMM: s.widthMM, heightMM: s.heightMM)
         var image = RGBAImage(width: width, height: height)
         var r = 0
         for y in 0..<height {

@@ -12,6 +12,10 @@ struct TattooProject: Codable, Identifiable {
     var stage = Stage.new
     var isSample = false
     var unwrap = UnwrapOptions()
+    // Optional, so projects saved by older versions still open.
+    var patch: PatchOptions?
+    var wraps: Bool?
+    var isImported: Bool?
     var artworks: [Artwork] = []
 }
 

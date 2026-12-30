@@ -5,7 +5,8 @@ true-size picture of their skin and see it wrapped around the 3D model.
 
 1. **Scan**: Apple's Object Capture (camera and LiDAR) photographs the body part and builds a textured model on the device.
    The app recognises the body part from the photos and says which views are still missing.
-2. **Trim**: cut the scan down to the skin you need and turn it so the tattoo's centre is on the vertical line.
+2. **Pick the spot**: tap the middle of the tattoo spot on the 3D scan. Only the skin around it is flattened, on any body
+   part, and the rest of the room is ignored. **Wrap around** unrolls a whole arm or leg for sleeves.
 3. **Design**: draw with Apple Pencil or a finger, or import artwork and place it. Sizes are real millimetres.
 4. **Export**: true-size stencil PDF (normal or mirrored) or a transparent 300 dpi PNG.
 
@@ -46,8 +47,8 @@ release or after changing screens. The simulator cannot scan.
 
 ## Limits of the flat view
 
-Skin does not flatten perfectly. Lengths are exact along the centre line and around every ring; slanted
-shapes far from the centre line get skewed where the limb tapers. Centre the tattoo and check the 3D view.
+Skin does not flatten perfectly. Sizes are exact at the tapped spot and along every line out of it, and drift
+towards the edge where the body curves both ways, as on a shoulder. The app shows by how much.
 
-Flattening still assumes a tube shape. Chests, backs and shoulders can be scanned, but their flat view will be
-distorted until flattening a marked area is added.
+With **Wrap around**, lengths are exact along the centre line and around every ring; slanted shapes far from the
+centre line get skewed where the limb tapers. Centre the tattoo and check the 3D view.

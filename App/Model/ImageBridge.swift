@@ -2,15 +2,18 @@ import LimbKit
 import UIKit
 
 extension RGBAImage {
-    init?(_ image: CGImage) {
-        var buffer = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    /// Shrinks anything larger than `maxSide`; an 8K texture alone would take 256 MB.
+    init?(_ image: CGImage, maxSide: Int = 4096) {
+        let factor = min(1, Double(maxSide) / Double(max(image.width, image.height, 1)))
+        let width = max(Int(Double(image.width) * factor), 1), height = max(Int(Double(image.height) * factor), 1)
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
         let ok = buffer.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = Self.context(bytes.baseAddress, image.width, image.height) else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            guard let context = Self.context(bytes.baseAddress, width, height) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
         guard ok else { return nil }
-        self.init(width: image.width, height: image.height, pixels: buffer)
+        self.init(width: width, height: height, pixels: buffer)
     }
 
     var uiImage: UIImage? {

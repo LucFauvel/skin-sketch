@@ -8,12 +8,29 @@ final class SampleFlowTests: XCTestCase {
         app.launch()
         app.buttons["New project"].firstMatch.tap()
         app.alerts.buttons["Create"].tap()
-        app.buttons["Use sample forearm"].tap()
-
-        let done = app.buttons["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 20))
+        let sample = app.buttons["Use sample forearm"], done = app.buttons["Done"]
+        sample.tap()
+        // A busy cloud simulator can drop a tap while the screen is still sliding in.
+        if !done.waitForExistence(timeout: 20), sample.exists { sample.tap() }
+        XCTAssertTrue(done.waitForExistence(timeout: 40))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 60)
-        capture("1 prepare")
+        capture("1a wrap around")
+
+        // Pick a spot on the 3D scan, then move the sliders as an artist would.
+        app.buttons["Area"].tap()
+        XCTAssertTrue(app.staticTexts["Tap the middle of the tattoo spot"].waitForExistence(timeout: 20))
+        capture("1b pick a spot")
+        app.descendants(matching: .any)["3D scan"].firstMatch.tap()
+        func slider(_ name: String) -> XCUIElement {
+            app.sliders.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+        let turn = slider("Turn")
+        XCTAssertTrue(turn.waitForExistence(timeout: 20))
+        for position in [0.8, 0.3, 0.6] { turn.adjust(toNormalizedSliderPosition: position) }
+        slider("Size").adjust(toNormalizedSliderPosition: 0.1)
+        sleep(1)
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
+        capture("1c area")
         done.tap()
 
         let canvas = app.descendants(matching: .any)["flatCanvas"].firstMatch

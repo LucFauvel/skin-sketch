@@ -65,6 +65,7 @@ private struct SourceView: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 try Data(contentsOf: url).writeProtected(to: store.files(project.id).scan)
                 var next = project
+                next.isImported = true
                 next.stage = .scanned
                 try store.update(next)
             } catch { self.error = error.localizedDescription }
