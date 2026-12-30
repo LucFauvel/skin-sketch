@@ -1,3 +1,4 @@
+import LimbKit
 import RealityKit
 import SwiftUI
 
@@ -27,6 +28,7 @@ struct ScanView: View {
     @State private var problem: String?
     @State private var hint: String?
     @State private var usesBox = false
+    @State private var watcher = ScanWatcher()
 
     /// Fewer photos than this rarely reconstruct.
     private let minimumShots = 20
@@ -53,8 +55,17 @@ struct ScanView: View {
         }
         .environment(\.colorScheme, .dark)
         .task { await run() }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            watcher.start()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            watcher.stop()
+        }
+        .onChange(of: session?.numberOfShotsTaken ?? 0) { old, new in
+            if new > old { watcher.tookPhoto(in: files.images) }
+        }
         .alert("Scan stopped", isPresented: .init(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { onFinish(false) }
         } message: {
@@ -96,9 +107,9 @@ struct ScanView: View {
         VStack(spacing: 12) {
             switch session.state {
             case .ready:
-                Text(hint ?? "Fill most of the screen with the limb.")
+                Text(hint ?? "Aim at the tattoo spot from far enough back to see the body around it. The client should stay completely still.")
                 HStack {
-                    // Apple's box expects a separate object on a table, and rarely fits a limb attached to someone.
+                    // Apple's box expects a separate object on a table, and rarely fits part of a person.
                     Button("Use a box") {
                         usesBox = session.startDetecting()
                         hint = usesBox ? nil : "Couldn't place a box. Start without one."
@@ -107,16 +118,18 @@ struct ScanView: View {
                     Button("Start scan") { session.startCapturing() }.buttonStyle(.borderedProminent)
                 }
             case .detecting:
-                Text("Drag the box to fit only the part of the limb you need.")
+                Text("Drag the box to fit only the skin you need.")
                 HStack {
                     Button("Reset box") { _ = session.resetDetection() }.buttonStyle(.bordered)
                     Button("Start scan") { session.startCapturing() }.buttonStyle(.borderedProminent)
                 }
             case .capturing:
-                Text(feedback(session) ?? (session.userCompletedScanPass
-                    ? "Full circle done. Finish, or do another pass from a different height."
-                    : "Move the phone slowly around the limb, then again from higher and lower. Keep the limb still."))
+                if let part = watcher.coach.part { Text("Looks like: \(part.name)").font(.headline) }
+                Text(feedback(session) ?? advice)
                 Text("\(session.numberOfShotsTaken) photos").monospacedDigit().foregroundStyle(.secondary)
+                // Test readout, to see on a real scan where recognition goes wrong.
+                Text("Body seen in \(watcher.recognised) of \(watcher.checked) · \(Int(watcher.coach.around))° of \(Int(watcher.coach.targetAround))° around · \(Int(watcher.coach.heights))° high to low")
+                    .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
                 HStack {
                     Button("Take photo", systemImage: "camera") { session.requestImageCapture() }
                         .labelStyle(.iconOnly)
@@ -140,13 +153,22 @@ struct ScanView: View {
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
     }
 
+    private var advice: String {
+        switch watcher.coach.advice {
+        case .startWide: "Keep the body around the spot in view for a few photos, then slowly move in."
+        case .goFurtherAround: watcher.coach.part?.aroundAdvice ?? "Move slowly around the spot, as far as you can each way."
+        case .changeHeight: "Now do the same again from higher up, then from lower down."
+        case .enough: "Good coverage. Finish, or go over anything you missed."
+        }
+    }
+
     private func feedback(_ session: ObjectCaptureSession) -> String? {
         let f = session.feedback
         if f.contains(.environmentTooDark) { return "Too dark, photos are paused. Add light." }
         if f.contains(.movingTooFast) { return "Slow down." }
         if f.contains(.objectTooClose) { return "Move back a little." }
-        if f.contains(.objectTooFar) { return "Move closer." }
-        if f.contains(.outOfFieldOfView) { return "Aim at the limb." }
+        if f.contains(.objectTooFar), watcher.coach.advice != .startWide { return "Move closer." }
+        if f.contains(.outOfFieldOfView) { return "Aim at the tattoo spot." }
         // Only a quality warning: photos continue, so it must not hide the advice above.
         if f.contains(.environmentLowLight) { return "Still scanning. More light would sharpen the skin detail." }
         return nil

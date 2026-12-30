@@ -56,6 +56,11 @@ struct ProjectFiles: Sendable {
     var images: URL { folder.appending(path: "Images", directoryHint: .isDirectory) }
     var checkpoints: URL { folder.appending(path: "Checkpoints", directoryHint: .isDirectory) }
     var scan: URL { folder.appending(path: "scan.usdz") }
+    var photos: [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension.lowercased() == "heic" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
     private var surface: URL { folder.appending(path: "surface.plist") }
     private var skin: URL { folder.appending(path: "skin.png") }
     private var drawing: URL { folder.appending(path: "drawing.data") }

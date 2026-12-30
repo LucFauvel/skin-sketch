@@ -6,7 +6,7 @@
     <key>CFBundleDisplayName</key>
     <string>Sketch Dev</string>
     <key>NSCameraUsageDescription</key>
-    <string>The camera and LiDAR scanner capture the client's limb so you can design a tattoo on it. Scans stay on this device.</string>
+    <string>The camera and LiDAR scanner capture the client's body so you can design a tattoo on it. Scans stay on this device.</string>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>

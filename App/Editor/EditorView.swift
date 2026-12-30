@@ -15,7 +15,7 @@ struct EditorView: View {
             if let model {
                 Workspace(model: model, project: project)
             } else if let failure {
-                ContentUnavailableView("Can't open this limb", systemImage: "exclamationmark.triangle", description: Text(failure))
+                ContentUnavailableView("Can't open this scan", systemImage: "exclamationmark.triangle", description: Text(failure))
             } else {
                 ProgressView()
             }
@@ -36,7 +36,7 @@ struct EditorView: View {
 
 private struct Workspace: View {
     private enum Pane: String, CaseIterable, Identifiable {
-        case flat = "Flat", limb = "On limb"
+        case flat = "Flat", limb = "On body"
         var id: Self { self }
     }
 
@@ -116,7 +116,7 @@ private struct Workspace: View {
         .confirmationDialog("Adjust the scan?", isPresented: $confirmingAdjust, titleVisibility: .visible) {
             Button("Adjust scan") { adjust() }
         } message: {
-            Text("Trimming or turning the limb moves the canvas under your design, so you may need to reposition it.")
+            Text("Trimming or turning the scan moves the canvas under your design, so you may need to reposition it.")
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.saveNow() } }
         .onDisappear { model.saveNow() }

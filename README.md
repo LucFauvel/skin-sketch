@@ -1,10 +1,11 @@
 # Skin Sketch
 
-Scan a client's arm or leg with an iPhone or iPad Pro, then design the tattoo later on a flat,
-true-size picture of their skin and see it wrapped around the 3D limb.
+Scan part of a client's body with an iPhone or iPad Pro, then design the tattoo later on a flat,
+true-size picture of their skin and see it wrapped around the 3D model.
 
-1. **Scan**: Apple's Object Capture (camera and LiDAR) photographs the limb and builds a textured model on the device.
-2. **Trim**: cut the scan down to the limb and turn it so the tattoo's centre is on the vertical line.
+1. **Scan**: Apple's Object Capture (camera and LiDAR) photographs the body part and builds a textured model on the device.
+   The app recognises the body part from the photos and says which views are still missing.
+2. **Trim**: cut the scan down to the skin you need and turn it so the tattoo's centre is on the vertical line.
 3. **Design**: draw with Apple Pencil or a finger, or import artwork and place it. Sizes are real millimetres.
 4. **Export**: true-size stencil PDF (normal or mirrored) or a transparent 300 dpi PNG.
 
@@ -47,3 +48,6 @@ release or after changing screens. The simulator cannot scan.
 
 Skin does not flatten perfectly. Lengths are exact along the centre line and around every ring; slanted
 shapes far from the centre line get skewed where the limb tapers. Centre the tattoo and check the 3D view.
+
+Flattening still assumes a tube shape. Chests, backs and shoulders can be scanned, but their flat view will be
+distorted until flattening a marked area is added.
