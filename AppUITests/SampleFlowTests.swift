@@ -59,6 +59,17 @@ final class SampleFlowTests: XCTestCase {
             app.buttons["On body"].tap()
             sleep(2)
             capture("3 on body")
+            app.buttons["Full scan"].tap()
+            XCTAssertTrue(app.buttons["Whole scan"].waitForExistence(timeout: 60))
+            sleep(2)
+            capture("3a full scan")
+            // The far side of the arm must not show the ink through it.
+            let body = app.descendants(matching: .any)["3D scan"].firstMatch
+            body.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: body.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+            sleep(2)
+            capture("3a turned")
+            app.buttons["Close-up"].tap()
         }
 
         // Change the area: cancelling keeps everything, a bigger size keeps the design in the middle.

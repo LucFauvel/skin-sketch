@@ -20,6 +20,8 @@ public struct UnwrapResult: Sendable {
     public let surface: LimbSurface
     /// Flattened photo of the skin, transparent where the canvas is wider than the limb.
     public let skin: RGBAImage
+    /// The surface's points where they lie on the scan.
+    public let scanPoints: [Vec3]
     /// Share of the limb the scan actually saw, 0...1. The rest is interpolated.
     public let coverage: Float
 }
@@ -226,7 +228,7 @@ public struct LimbUnwrapper: Sendable {
         let surface = LimbSurface(rows: rows, columns: rings, points: points.map { $0 - shift },
                                   canvas: flat, widthMM: half * 2, heightMM: down)
         return UnwrapResult(surface: surface, skin: bakeSkin(surface, color: color, mapW: mapW, mapH: mapH),
-                            coverage: coverage)
+                            scanPoints: points.map { mean + right * $0.x + up * $0.y + front * $0.z }, coverage: coverage)
     }
 
     // MARK: - Steps

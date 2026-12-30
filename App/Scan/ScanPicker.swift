@@ -9,20 +9,56 @@ struct ScanModel {
 
     init(_ mesh: ScannedMesh) {
         self.mesh = mesh
-        textures = mesh.parts.map { $0.texture?.uiImage }
+        textures = mesh.parts.map { $0.texture?.uiImage() }
+    }
+
+    static func load(_ project: TattooProject, _ files: ProjectFiles) async throws -> ScanModel {
+        let url = files.scan, sample = project.isSample, imported = project.isImported ?? false
+        return try await Task.detached(priority: .userInitiated) {
+            ScanModel(sample ? SampleLimb.forearm() : try ModelLoader.load(url, guessesUnit: imported))
+        }.value
+    }
+}
+
+/// A design lying on the skin of the scan.
+struct ScanInk {
+    let flat: FlatScan
+    let image: UIImage
+}
+
+/// The 3D scan with a button that backs out to all of it.
+struct ScanPicker: View {
+    let model: ScanModel
+    let spot: PatchOptions?
+    var patch: PatchResult?
+    var ink: ScanInk?
+    var onPick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
+    @State private var overviews = 0
+
+    var body: some View {
+        ScanScene(model: model, spot: spot, patch: patch, ink: ink, overviews: overviews, onPick: onPick)
+            .overlay(alignment: .topTrailing) {
+                if spot != nil {
+                    Button("Whole scan", systemImage: "arrow.up.left.and.arrow.down.right") { overviews += 1 }
+                        .buttonStyle(.bordered).background(.bar, in: .capsule).buttonBorderShape(.capsule)
+                        .padding(8)
+                }
+            }
     }
 }
 
 /// The whole scan as it came out, to orbit around, tap the tattoo spot on and drag the area over.
-struct ScanPicker: UIViewRepresentable {
+private struct ScanScene: UIViewRepresentable {
     let model: ScanModel
     let spot: PatchOptions?
     /// The flattened area, shown as a tint over the skin. Without it the tint is a quick estimate.
     let patch: PatchResult?
+    /// Shown instead of any tint.
+    let ink: ScanInk?
     /// Backs the camera out to the whole scan each time this goes up.
     let overviews: Int
-    /// The tapped point, and the direction out of the skin.
-    let onPick: (SIMD3<Float>, SIMD3<Float>) -> Void
+    /// The tapped point, and the direction out of the skin. Without it the scan is only for looking.
+    let onPick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
@@ -77,19 +113,22 @@ struct ScanPicker: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         let c = context.coordinator
         c.onPick = onPick
-        if c.shown != patch?.scanPoints {
-            c.shown = patch?.scanPoints
-            c.overlay.geometry = patch.map(Self.tint)
+        let points = ink?.flat.scanPoints ?? patch?.scanPoints
+        if c.shown != points {
+            c.shown = points
+            c.overlay.geometry = ink.map { Self.paper($0.flat) } ?? patch.map(Self.tint)
         }
+        if let ink { c.overlay.geometry?.firstMaterial?.diffuse.contents = ink.image }
+        let estimate = patch == nil && ink == nil ? spot : nil
         for material in body(c) {
-            let center = patch == nil ? spot?.center ?? .zero : .zero
+            let center = estimate?.center ?? .zero
             material.setValue(NSValue(scnVector3: SCNVector3(center.x, center.y, center.z)), forKey: "areaCenter")
-            material.setValue(NSNumber(value: patch == nil ? spot?.radius ?? 0 : 0), forKey: "areaReach")
+            material.setValue(NSNumber(value: estimate?.radius ?? 0), forKey: "areaReach")
         }
         let isNew = c.spot?.center != spot?.center
         c.spot = spot
         if let spot, isNew, !c.isMoving {
-            c.aim(view, at: spot.center, from: spot.outward, distance: max(spot.radius * 4, 0.25))
+            c.aim(view, at: spot.center, from: spot.outward, distance: ink == nil ? max(spot.radius * 4, 0.25) : max(spot.radius * 7, 0.5))
         }
         if c.overviews != overviews {
             c.overviews = overviews
@@ -112,13 +151,13 @@ struct ScanPicker: UIViewRepresentable {
         private(set) var isMoving = false
         /// From the finger to the middle of the area, so the area doesn't jump under the finger.
         private var grip = CGPoint.zero
-        var onPick: (SIMD3<Float>, SIMD3<Float>) -> Void = { _, _ in }
+        var onPick: ((SIMD3<Float>, SIMD3<Float>) -> Void)?
 
         init(_ mesh: ScannedMesh) { self.mesh = mesh }
 
         @MainActor @objc func tapped(_ gesture: UITapGestureRecognizer) {
             guard let view = gesture.view as? SCNView else { return }
-            if let hit = hit(gesture.location(in: view), in: view) { onPick(hit.point, hit.normal) }
+            if let hit = hit(gesture.location(in: view), in: view) { onPick?(hit.point, hit.normal) }
         }
 
         @MainActor @objc func moved(_ gesture: UIPanGestureRecognizer) {
@@ -136,7 +175,7 @@ struct ScanPicker: UIViewRepresentable {
                       Self.length(hit.point - spot.center) < max(spot.radius, 0.05) else { return }
                 self.spot?.center = hit.point
                 self.spot?.outward = hit.normal
-                onPick(hit.point, hit.normal)
+                onPick?(hit.point, hit.normal)
             default:
                 isMoving = false
                 // Come round to face the new spot, so the next drag can carry on around the body.
@@ -163,7 +202,7 @@ struct ScanPicker: UIViewRepresentable {
         /// A drag that starts on the area moves it; anywhere else it turns the scan.
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
             guard gesture === move, let move else { return true }
-            guard let spot, let view = move.view as? SCNView,
+            guard onPick != nil, let spot, let view = move.view as? SCNView,
                   let hit = hit(Self.start(of: move, in: view), in: view) else { return false }
             return Self.length(hit.point - spot.center) <= spot.radius
         }
@@ -222,6 +261,33 @@ struct ScanPicker: UIViewRepresentable {
         material.isDoubleSided = true
         material.diffuse.contents = contents
         return material
+    }
+
+    /// The flattened area as a see-through sheet for the design.
+    private static func paper(_ flat: FlatScan) -> SCNGeometry {
+        let s = flat.surface
+        let geometry = SCNGeometry(
+            sources: [
+                SCNGeometrySource(vertices: flat.scanPoints.map { SCNVector3($0.x, $0.y, $0.z) }),
+                SCNGeometrySource(textureCoordinates: s.canvas.map {
+                    CGPoint(x: CGFloat($0.x / s.widthMM), y: CGFloat($0.y / s.heightMM))
+                }),
+            ],
+            elements: [SCNGeometryElement(indices: s.triangleIndices, primitiveType: .triangles)])
+        let material = material(UIColor.clear)
+        material.isDoubleSided = false // ink on the far side of an arm stays hidden
+        material.diffuse.mipFilter = .linear
+        material.diffuse.maxAnisotropy = 8
+        material.writesToDepthBuffer = false
+        // The sheet is smoother than the scan, so bumps would poke through. Moving it straight towards
+        // the camera changes what it covers, but not where it appears.
+        material.shaderModifiers = [.geometry: """
+        #pragma body
+        float3 eye = scn_frame.inverseViewTransform[3].xyz;
+        _geometry.position.xyz += normalize(eye - _geometry.position.xyz) * 0.008;
+        """]
+        geometry.materials = [material]
+        return geometry
     }
 
     private static func tint(_ patch: PatchResult) -> SCNGeometry {

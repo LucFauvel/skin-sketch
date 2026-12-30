@@ -8,6 +8,6 @@ let package = Package(
     targets: [
         // Unwrapping is a tight numeric loop; unoptimised it takes many seconds on a phone.
         .target(name: "LimbKit", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
-        .testTarget(name: "LimbKitTests", dependencies: ["LimbKit"]),
+        .testTarget(name: "LimbKitTests", dependencies: ["LimbKit"], resources: [.copy("Fixtures")]),
     ]
 )

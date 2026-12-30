@@ -149,4 +149,17 @@ final class LimbKitTests: XCTestCase {
             try data.write(to: URL(fileURLWithPath: path))
         }
     }
+
+    func testWrappedSkinLiesOnTheScan() throws {
+        let mesh = SampleLimb.forearm()
+        var options = UnwrapOptions()
+        options.frontAngle = 1
+        options.flipUp = true
+        let out = try LimbUnwrapper(mesh: mesh).unwrap(options)
+        let skin = mesh.parts[0].positions
+        for i in stride(from: 0, to: out.scanPoints.count, by: 997) {
+            let p = out.scanPoints[i]
+            XCTAssertLessThan(skin.map { ($0 - p).norm }.min()!, 0.003)
+        }
+    }
 }
