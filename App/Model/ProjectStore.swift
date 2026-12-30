@@ -78,10 +78,10 @@ struct ProjectFiles: Sendable {
         for url in [images, checkpoints] { try? FileManager.default.removeItem(at: url) }
     }
 
-    func save(_ result: UnwrapResult) throws {
+    func save(_ result: FlatScan) throws {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        guard let png = result.skin.uiImage?.pngData() else { throw AppError.badImage }
+        guard let png = result.skin.pngData() else { throw AppError.badImage }
         try encoder.encode(result.surface).writeProtected(to: surface)
         try png.writeProtected(to: skin)
     }

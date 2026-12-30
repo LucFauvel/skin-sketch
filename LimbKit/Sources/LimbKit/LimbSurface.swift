@@ -1,4 +1,5 @@
-/// A limb as a regular grid wrapped around its centreline, with a flat canvas attached.
+/// Skin as a regular grid with a flat canvas attached: either wrapped around a limb's centreline, as
+/// described here, or a patch, where rows are rings around a spot and columns are directions.
 ///
 /// The flat canvas is in real millimetres. Lengths are exact along the front line (the vertical centre
 /// of the canvas) and along every horizontal ring, so distortion is lowest around the front line and
@@ -25,6 +26,11 @@ public struct LimbSurface: Codable, Sendable {
                 let upward = points[max(r - 1, 0) * columns + c] - points[min(r + 1, rows - 1) * columns + c]
                 out[r * columns + c] = across.cross(upward).unit
             }
+        }
+        // A patch starts in a single point, which takes its normal from the ring around it.
+        if rows > 1, points[0] == points[1] {
+            let middle = out[columns..<(columns * 2)].reduce(Vec3.zero, +).unit
+            for c in 0..<columns { out[c] = middle }
         }
         return out
     }
