@@ -18,6 +18,7 @@ struct PrepareView: View {
     @State private var working = true
     @State private var failure: String?
     @State private var error: String?
+    @State private var overviews = 0
 
     init(project: TattooProject) {
         self.project = project
@@ -34,16 +35,30 @@ struct PrepareView: View {
                     ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
                 layout {
                     if let model {
-                        ScanPicker(model: model, spot: settings.spot, patch: settings.wraps ? nil : result?.patch, onPick: pick)
+                        ScanPicker(model: model, spot: settings.spot, patch: settings.wraps || working ? nil : result?.patch,
+                                   overviews: overviews, onPick: pick)
+                            .overlay(alignment: .topTrailing) {
+                                if settings.spot != nil {
+                                    Button("Whole scan", systemImage: "arrow.up.left.and.arrow.down.right") { overviews += 1 }
+                                        .buttonStyle(.bordered).background(.bar, in: .capsule).buttonBorderShape(.capsule)
+                                        .padding(8)
+                                }
+                            }
                     }
-                    if !needsSpot { flat.frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    if !needsSpot {
+                        flat.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .overlay { if working, model != nil { ProgressView().controlSize(.large) } }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .overlay { if working { ProgressView().controlSize(.large) } }
+            .overlay { if working, model == nil { ProgressView().controlSize(.large) } }
             controls
         }
         .toolbar {
+            if store.files(project.id).hasSurface {
+                Button("Cancel") { cancel() }
+            }
             if !project.isSample {
                 ShareLink("Share 3D scan", item: store.files(project.id).scan)
             }
@@ -90,7 +105,7 @@ struct PrepareView: View {
                         Slider(value: .init(get: { settings.spot?.turn ?? 0 }, set: { settings.spot?.turn = $0 }), in: -.pi ... .pi)
                     }
                     if settings.spot != nil {
-                        Text("Tap the scan to move the spot.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Drag the blue area to move it, or tap another spot. Drag anywhere else to turn the scan.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -164,6 +179,13 @@ struct PrepareView: View {
         }
     }
 
+    /// Back to the design as it was.
+    private func cancel() {
+        var next = project
+        next.stage = .ready
+        do { try store.update(next) } catch { self.error = error.localizedDescription }
+    }
+
     private func finish() {
         guard let result else { return }
         var next = project
@@ -173,6 +195,7 @@ struct PrepareView: View {
         next.stage = .ready
         do {
             let files = store.files(project.id)
+            if files.hasSurface { next.artworks = try files.recenterDesign(next.artworks, on: result.surface) }
             try files.save(result)
             try store.update(next)
             files.removeCapture() // the model is safe now, and the photos are large

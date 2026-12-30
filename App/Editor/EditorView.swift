@@ -50,7 +50,6 @@ private struct Workspace: View {
     @State private var pickingPhoto = false
     @State private var pickingFile = false
     @State private var exporting = false
-    @State private var confirmingAdjust = false
 
     private var isWide: Bool { sizeClass == .regular }
 
@@ -89,7 +88,7 @@ private struct Workspace: View {
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button("Redo stroke", systemImage: "arrow.uturn.forward") { model.canvas?.undoManager?.redo() }
                     Button("Export", systemImage: "square.and.arrow.up") { exporting = true }
-                    Button("Adjust scan", systemImage: "crop") { confirmingAdjust = true }
+                    Button("Change area", systemImage: "crop") { changeArea() }
                 }
             }
         }
@@ -113,11 +112,6 @@ private struct Workspace: View {
             } catch { model.error = error.localizedDescription }
         }
         .sheet(isPresented: $exporting) { ExportView(design: model.design, name: project.name) }
-        .confirmationDialog("Adjust the scan?", isPresented: $confirmingAdjust, titleVisibility: .visible) {
-            Button("Adjust scan") { adjust() }
-        } message: {
-            Text("Trimming or turning the scan moves the canvas under your design, so you may need to reposition it.")
-        }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.saveNow() } }
         .onDisappear { model.saveNow() }
         .errorAlert($model.error)
@@ -128,7 +122,13 @@ private struct Workspace: View {
                    selection: model.selection, isActive: (isWide || pane == .flat) && !exporting)
     }
 
-    private var limb: some View { LimbPreview(surface: model.surface, texture: model.composite) }
+    private var limb: some View {
+        LimbPreview(surface: model.surface, texture: model.composite)
+            .overlay(alignment: .bottom) {
+                Button("Change area", systemImage: "crop") { changeArea() }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).padding()
+            }
+    }
 
     @ViewBuilder
     private var inspector: some View {
@@ -152,7 +152,8 @@ private struct Workspace: View {
         .background(.bar)
     }
 
-    private func adjust() {
+    /// Back to the scan. The design stays in the middle of whatever area is picked next.
+    private func changeArea() {
         model.saveNow()
         guard var next = store.project(project.id) else { return }
         next.stage = .scanned

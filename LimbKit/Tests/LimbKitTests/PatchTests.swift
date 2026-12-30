@@ -56,8 +56,9 @@ final class PatchTests: XCTestCase {
     }
 
     func testNoisyArmKeepsRealSize() throws {
+        // The texture's seam is at the back, away from where the colours are read.
         let arm = sheet(noise: 0.0005, texture: ramp) { u, v in
-            Vec3(0.045 * sin(u * 2 * .pi), v * 0.3, 0.045 * cos(u * 2 * .pi))
+            Vec3(-0.045 * sin(u * 2 * .pi), v * 0.3, -0.045 * cos(u * 2 * .pi))
         }
         let out = try PatchFlattener.flatten(ScannedMesh(parts: [arm]), PatchOptions(center: [0, 0.15, 0.045], outward: [0, 0, 1], radius: 0.07))
         XCTAssertLessThan(out.distortion, 0.06)

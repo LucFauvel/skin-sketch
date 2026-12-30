@@ -31,6 +31,21 @@ final class SampleFlowTests: XCTestCase {
         sleep(1)
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
         capture("1c area")
+
+        // Drag the area along the skin.
+        let flat = app.images["Flattened skin"].firstMatch
+        let before = flat.screenshot().pngRepresentation
+        let scan = app.descendants(matching: .any)["3D scan"].firstMatch
+        scan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: scan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        capture("1d while moving")
+        sleep(1)
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
+        capture("1e moved")
+        XCTAssertNotEqual(before, flat.screenshot().pngRepresentation, "dragging the area should show other skin")
+        app.buttons["Whole scan"].tap()
+        sleep(1)
+        capture("1f whole scan")
         done.tap()
 
         let canvas = app.descendants(matching: .any)["flatCanvas"].firstMatch
@@ -44,6 +59,26 @@ final class SampleFlowTests: XCTestCase {
             app.buttons["On body"].tap()
             sleep(2)
             capture("3 on body")
+        }
+
+        // Change the area: cancelling keeps everything, a bigger size keeps the design in the middle.
+        for cancels in [true, false] {
+            app.buttons["Change area"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 20))
+            wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
+            if cancels {
+                app.buttons["Cancel"].tap()
+                XCTAssertTrue(canvas.waitForExistence(timeout: 20))
+                if app.buttons["On body"].exists { app.buttons["On body"].tap() }
+            } else {
+                slider("Size").adjust(toNormalizedSliderPosition: 0.25)
+                sleep(1)
+                wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 90)
+                done.tap()
+                XCTAssertTrue(canvas.waitForExistence(timeout: 20))
+                sleep(1)
+                capture("3b flat after changing the area")
+            }
         }
         app.buttons["More"].tap()
         app.buttons["Export"].tap()
