@@ -14,13 +14,14 @@ struct ReconstructView: View {
                 ContentUnavailableView {
                     Label("Model not built", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text("\(failure)\nYour photos are still saved.")
+                    Text("\(failure)\n\nYour photos are still saved.")
                 } actions: {
                     Button("Try again") {
                         self.failure = nil
                         attempt += 1
                     }
                     .buttonStyle(.borderedProminent)
+                    ShareLink("Share photos", items: store.files(project.id).photos)
                     Button("Discard photos and rescan", role: .destructive) { rescan() }
                 }
             } else {
@@ -64,26 +65,60 @@ enum Reconstructor {
     }
     #else
     static func run(files: ProjectFiles, progress: @escaping @MainActor (Double) -> Void) async throws {
+        // Masking cuts out a separate object, and there is none when scanning part of a person.
+        var first = PhotogrammetrySession.Configuration()
+        first.isObjectMaskingEnabled = false
+        first.checkpointDirectory = files.checkpoints
+        // Second try: look harder for detail, since bare skin has little, and start clean in case the
+        // saved progress is what failed.
+        var second = PhotogrammetrySession.Configuration()
+        second.isObjectMaskingEnabled = false
+        second.featureSensitivity = .high
+
+        var failures: [String] = []
+        for configuration in [first, second] {
+            var stage = "start", rejected = 0
+            do {
+                try await build(files, configuration, progress) { stage = $0 } reject: { rejected += 1 }
+                return
+            } catch {
+                if case AppError.cancelled = error { throw error }
+                try Task.checkCancellation()
+                let e = error as NSError
+                failures.append("\(stage), \(rejected) unusable, \(e.domain) \(e.code)")
+            }
+        }
+        throw AppError.reconstruction("""
+            The \(files.photos.count) photos couldn't be matched into one shape. This usually means the client moved, \
+            or the photos didn't overlap enough.
+
+            Details: \(failures.joined(separator: "; "))
+            """)
+    }
+
+    private static func build(_ files: ProjectFiles, _ configuration: PhotogrammetrySession.Configuration,
+                              _ progress: @escaping @MainActor (Double) -> Void,
+                              stage: (String) -> Void, reject: () -> Void) async throws {
         try? FileManager.default.removeItem(at: files.scan)
-        var configuration = PhotogrammetrySession.Configuration()
-        configuration.checkpointDirectory = files.checkpoints
+        await progress(0)
         let session = try PhotogrammetrySession(input: files.images, configuration: configuration)
         try session.process(requests: [.modelFile(url: files.scan)])
         try await withTaskCancellationHandler {
             for try await output in session.outputs {
                 switch output {
                 case .requestProgress(_, let fraction): await progress(fraction)
-                case .requestError(_, let error): throw AppError.reconstruction(error.localizedDescription)
+                case .requestProgressInfo(_, let info):
+                    if let current = info.processingStage { stage("\(current)") }
+                case .invalidSample: reject()
+                case .requestError(_, let error): throw error
                 case .processingCancelled: throw AppError.cancelled
                 case .processingComplete:
-                    guard FileManager.default.fileExists(atPath: files.scan.path) else {
-                        throw AppError.reconstruction("No model was produced.")
-                    }
+                    guard FileManager.default.fileExists(atPath: files.scan.path) else { throw AppError.noMesh }
                     return
                 default: break
                 }
             }
-            throw AppError.reconstruction("Processing ended early.")
+            throw AppError.noMesh
         } onCancel: {
             session.cancel()
         }
