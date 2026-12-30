@@ -32,11 +32,11 @@ private struct SourceView: View {
     var body: some View {
         Form {
             Section {
-                Button("Scan limb", systemImage: "camera.viewfinder") { startScan() }
+                Button("Scan", systemImage: "camera.viewfinder") { startScan() }
                     .disabled(!ScanSupport.isSupported)
             } footer: {
                 Text(ScanSupport.isSupported
-                     ? "Rest the limb on something so it stays completely still, use even light, and walk around it for about a minute. Movement blurs the model."
+                     ? "Settle the client so the spot stays completely still, use even light, and follow the prompts for about a minute. Movement blurs the model."
                      : "Scanning needs an iPhone Pro or iPad Pro with LiDAR.")
             }
             Section {

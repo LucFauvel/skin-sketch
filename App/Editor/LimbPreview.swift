@@ -2,7 +2,7 @@ import LimbKit
 import SceneKit
 import SwiftUI
 
-/// Orbitable 3D limb wearing a flat canvas image.
+/// Orbitable 3D body part wearing a flat canvas image.
 struct LimbPreview: UIViewRepresentable {
     let surface: LimbSurface
     let texture: UIImage
@@ -14,7 +14,7 @@ struct LimbPreview: UIViewRepresentable {
         view.backgroundColor = .secondarySystemBackground
         view.antialiasingMode = .multisampling4X
         view.isAccessibilityElement = true
-        view.accessibilityLabel = "3D limb"
+        view.accessibilityLabel = "3D body part"
 
         let camera = SCNNode()
         camera.camera = SCNCamera()

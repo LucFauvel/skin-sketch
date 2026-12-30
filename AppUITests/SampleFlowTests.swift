@@ -23,10 +23,10 @@ final class SampleFlowTests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
         sleep(1)
         capture("2 flat")
-        if app.buttons["On limb"].exists {
-            app.buttons["On limb"].tap()
+        if app.buttons["On body"].exists {
+            app.buttons["On body"].tap()
             sleep(2)
-            capture("3 on limb")
+            capture("3 on body")
         }
         app.buttons["More"].tap()
         app.buttons["Export"].tap()

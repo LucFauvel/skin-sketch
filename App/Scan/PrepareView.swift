@@ -1,7 +1,7 @@
 import LimbKit
 import SwiftUI
 
-/// Trims the scan to the limb and picks which side faces the artist.
+/// Trims the scan to the body part and picks which side faces the artist.
 struct PrepareView: View {
     @Environment(ProjectStore.self) private var store
     let project: TattooProject
@@ -70,7 +70,7 @@ struct PrepareView: View {
             }
             HStack {
                 Button("Flip upside down", systemImage: "arrow.up.arrow.down") { options.flipUp.toggle() }
-                Button("Change limb direction", systemImage: "rotate.3d") { options.axisIndex = (options.axisIndex + 1) % 3 }
+                Button("Change direction", systemImage: "rotate.3d") { options.axisIndex = (options.axisIndex + 1) % 3 }
             }
             .buttonStyle(.bordered)
         }
@@ -104,7 +104,7 @@ struct PrepareView: View {
             guard !Task.isCancelled else { return }
             result = nil
             failure = error is UnwrapError
-                ? "Too little of the limb is visible. Try trimming less, changing the limb direction, or scanning again."
+                ? "Too little skin is visible. Try trimming less, changing the direction, or scanning again."
                 : error.localizedDescription
         }
     }
