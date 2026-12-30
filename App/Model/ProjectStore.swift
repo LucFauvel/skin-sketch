@@ -86,6 +86,24 @@ struct ProjectFiles: Sendable {
         try png.writeProtected(to: skin)
     }
 
+    /// Whether an area was already prepared, so there may be a design on it.
+    var hasSurface: Bool { FileManager.default.fileExists(atPath: surface.path) }
+
+    /// Keeps the design in the middle when the canvas is about to change size. Returns the moved artwork.
+    func recenterDesign(_ artworks: [Artwork], on new: LimbSurface) throws -> [Artwork] {
+        let (old, _) = try loadSurface()
+        let x = Double(new.widthMM - old.widthMM) / 2, y = Double(new.heightMM - old.heightMM) / 2
+        let k = CanvasScale.pointsPerMM
+        try save(loadDrawing().transformed(using: CGAffineTransform(translationX: x * k, y: y * k)))
+        return artworks.map { art in
+            var art = art
+            // Stay on the canvas, where it can still be reached.
+            art.x = min(max(art.x + x, 0), Double(new.widthMM))
+            art.y = min(max(art.y + y, 0), Double(new.heightMM))
+            return art
+        }
+    }
+
     func loadSurface() throws -> (LimbSurface, UIImage) {
         let decoded = try PropertyListDecoder().decode(LimbSurface.self, from: Data(contentsOf: surface))
         guard let image = UIImage(data: try Data(contentsOf: skin)) else { throw AppError.badImage }

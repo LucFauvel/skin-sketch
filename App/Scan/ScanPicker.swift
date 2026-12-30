@@ -13,12 +13,14 @@ struct ScanModel {
     }
 }
 
-/// The whole scan as it came out, to orbit around and tap the tattoo spot on.
+/// The whole scan as it came out, to orbit around, tap the tattoo spot on and drag the area over.
 struct ScanPicker: UIViewRepresentable {
     let model: ScanModel
     let spot: PatchOptions?
-    /// The flattened area, shown as a tint over the skin.
+    /// The flattened area, shown as a tint over the skin. Without it the tint is a quick estimate.
     let patch: PatchResult?
+    /// Backs the camera out to the whole scan each time this goes up.
+    let overviews: Int
     /// The tapped point, and the direction out of the skin.
     let onPick: (SIMD3<Float>, SIMD3<Float>) -> Void
 
@@ -39,7 +41,9 @@ struct ScanPicker: UIViewRepresentable {
                 sources.append(SCNGeometrySource(textureCoordinates: part.uvs.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }))
             }
             let geometry = SCNGeometry(sources: sources, elements: [SCNGeometryElement(indices: part.indices, primitiveType: .triangles)])
-            geometry.materials = [Self.material(texture ?? UIColor.systemBrown)]
+            let material = Self.material(texture ?? UIColor.systemBrown)
+            material.shaderModifiers = [.fragment: Self.areaTint]
+            geometry.materials = [material]
             body.addChildNode(SCNNode(geometry: geometry))
         }
         scene.rootNode.addChildNode(body)
@@ -61,6 +65,12 @@ struct ScanPicker: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
+        let move = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.moved))
+        move.maximumNumberOfTouches = 1
+        move.delegate = context.coordinator
+        view.addGestureRecognizer(move)
+        context.coordinator.move = move
+        context.coordinator.overviews = overviews
         return view
     }
 
@@ -71,11 +81,23 @@ struct ScanPicker: UIViewRepresentable {
             c.shown = patch?.scanPoints
             c.overlay.geometry = patch.map(Self.tint)
         }
-        if let spot, c.center != spot.center {
-            c.center = spot.center
-            focus(view, on: spot)
+        for material in body(c) {
+            let center = patch == nil ? spot?.center ?? .zero : .zero
+            material.setValue(NSValue(scnVector3: SCNVector3(center.x, center.y, center.z)), forKey: "areaCenter")
+            material.setValue(NSNumber(value: patch == nil ? spot?.radius ?? 0 : 0), forKey: "areaReach")
+        }
+        let isNew = c.spot?.center != spot?.center
+        c.spot = spot
+        if let spot, isNew, !c.isMoving {
+            c.aim(view, at: spot.center, from: spot.outward, distance: max(spot.radius * 4, 0.25))
+        }
+        if c.overviews != overviews {
+            c.overviews = overviews
+            c.showAll(view)
         }
     }
+
+    private func body(_ c: Coordinator) -> [SCNMaterial] { c.body.childNodes.compactMap { $0.geometry?.firstMaterial } }
 
     func makeCoordinator() -> Coordinator { Coordinator(model.mesh) }
 
@@ -84,41 +106,115 @@ struct ScanPicker: UIViewRepresentable {
         let body = SCNNode()
         let overlay = SCNNode()
         var shown: [SIMD3<Float>]?
-        var center: SIMD3<Float>?
+        var spot: PatchOptions?
+        var overviews = 0
+        var move: UIPanGestureRecognizer?
+        private(set) var isMoving = false
+        /// From the finger to the middle of the area, so the area doesn't jump under the finger.
+        private var grip = CGPoint.zero
         var onPick: (SIMD3<Float>, SIMD3<Float>) -> Void = { _, _ in }
 
         init(_ mesh: ScannedMesh) { self.mesh = mesh }
 
         @MainActor @objc func tapped(_ gesture: UITapGestureRecognizer) {
             guard let view = gesture.view as? SCNView else { return }
-            let at = gesture.location(in: view)
+            if let hit = hit(gesture.location(in: view), in: view) { onPick(hit.point, hit.normal) }
+        }
+
+        @MainActor @objc func moved(_ gesture: UIPanGestureRecognizer) {
+            guard let view = gesture.view as? SCNView, let spot else { return }
+            switch gesture.state {
+            case .began:
+                isMoving = true
+                let middle = view.projectPoint(SCNVector3(spot.center.x, spot.center.y, spot.center.z))
+                let start = Self.start(of: gesture, in: view)
+                grip = CGPoint(x: CGFloat(middle.x) - start.x, y: CGFloat(middle.y) - start.y)
+            case .changed:
+                let finger = gesture.location(in: view)
+                // Off the edge of the body the finger points at whatever is behind it; stay on the skin.
+                guard let hit = hit(CGPoint(x: finger.x + grip.x, y: finger.y + grip.y), in: view),
+                      Self.length(hit.point - spot.center) < max(spot.radius, 0.05) else { return }
+                self.spot?.center = hit.point
+                self.spot?.outward = hit.normal
+                onPick(hit.point, hit.normal)
+            default:
+                isMoving = false
+                // Come round to face the new spot, so the next drag can carry on around the body.
+                guard let camera = view.pointOfView else { return }
+                aim(view, at: spot.center, from: spot.outward, distance: Self.length(camera.simdWorldPosition - spot.center))
+            }
+        }
+
+        @MainActor private func hit(_ at: CGPoint, in view: SCNView) -> (point: SIMD3<Float>, normal: SIMD3<Float>)? {
             func inScene(_ depth: Float) -> SIMD3<Float> {
                 let p = view.unprojectPoint(SCNVector3(Float(at.x), Float(at.y), depth))
                 return SIMD3(p.x, p.y, p.z)
             }
-            if let hit = mesh.hit(from: inScene(0), towards: inScene(1)) { onPick(hit.point, hit.normal) }
+            return mesh.hit(from: inScene(0), towards: inScene(1))
+        }
+
+        private static func start(of gesture: UIPanGestureRecognizer, in view: UIView) -> CGPoint {
+            let at = gesture.location(in: view), by = gesture.translation(in: view)
+            return CGPoint(x: at.x - by.x, y: at.y - by.y)
+        }
+
+        private static func length(_ v: SIMD3<Float>) -> Float { (v * v).sum().squareRoot() }
+
+        /// A drag that starts on the area moves it; anywhere else it turns the scan.
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard gesture === move, let move else { return true }
+            guard let spot, let view = move.view as? SCNView,
+                  let hit = hit(Self.start(of: move, in: view), in: view) else { return false }
+            return Self.length(hit.point - spot.center) <= spot.radius
         }
 
         /// SceneKit's own drag and zoom gestures would otherwise swallow the tap.
-        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
+            gesture !== move
+        }
+
+        /// SceneKit waits to see whether the drag moves the area before it turns the scan.
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            gesture === move && !(other is UITapGestureRecognizer)
+        }
+
+        /// Moves the camera to face a point from the given direction.
+        @MainActor func aim(_ view: SCNView, at point: SIMD3<Float>, from direction: SIMD3<Float>, distance: Float) {
+            let length = Self.length(direction)
+            guard let camera = view.pointOfView, length > 0 else { return }
+            let eye = point + direction / length * distance
+            let target = SCNVector3(point.x, point.y, point.z)
+            let steep = abs(direction.y / length) > 0.95
+            view.defaultCameraController.stopInertia()
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = 0.4
+            camera.position = SCNVector3(eye.x, eye.y, eye.z)
+            camera.look(at: target, up: steep ? SCNVector3(0, 0, -1) : SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+            SCNTransaction.commit()
+            view.defaultCameraController.target = target
+        }
+
+        /// Backs out from the current side until everything is in view.
+        @MainActor func showAll(_ view: SCNView) {
+            guard let camera = view.pointOfView else { return }
+            let (low, high) = body.boundingBox
+            let middle = SIMD3(low.x + high.x, low.y + high.y, low.z + high.z) / 2
+            let size = SIMD3(high.x - low.x, high.y - low.y, high.z - low.z)
+            aim(view, at: middle, from: -camera.simdWorldFront, distance: max(size.max() * 1.5, 0.1))
+        }
     }
 
-    /// Moves in on the spot, facing it.
-    private func focus(_ view: SCNView, on spot: PatchOptions) {
-        guard let camera = view.pointOfView else { return }
-        let length = (spot.outward * spot.outward).sum().squareRoot()
-        guard length > 0 else { return }
-        let eye = spot.center + spot.outward / length * max(spot.radius * 4, 0.25)
-        let target = SCNVector3(spot.center.x, spot.center.y, spot.center.z)
-        let steep = abs(spot.outward.y / length) > 0.95
-        view.defaultCameraController.stopInertia()
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = 0.4
-        camera.position = SCNVector3(eye.x, eye.y, eye.z)
-        camera.look(at: target, up: steep ? SCNVector3(0, 0, -1) : SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
-        SCNTransaction.commit()
-        view.defaultCameraController.target = target
+    /// Tints the skin around the spot while the area is moving, before it has been flattened.
+    private static let areaTint = """
+    #pragma arguments
+    float3 areaCenter;
+    float areaReach;
+    #pragma body
+    float3 onScan = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    if (distance(onScan, areaCenter) < areaReach) {
+        _output.color.rgb = mix(_output.color.rgb, float3(0.0, 0.2, 1.0), 0.35);
     }
+    """
 
     private static func material(_ contents: Any) -> SCNMaterial {
         let material = SCNMaterial()
