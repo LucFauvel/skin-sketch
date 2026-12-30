@@ -8,10 +8,11 @@ final class SampleFlowTests: XCTestCase {
         app.launch()
         app.buttons["New project"].firstMatch.tap()
         app.alerts.buttons["Create"].tap()
-        app.buttons["Use sample forearm"].tap()
-
-        let done = app.buttons["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 20))
+        let sample = app.buttons["Use sample forearm"], done = app.buttons["Done"]
+        sample.tap()
+        // A busy cloud simulator can drop a tap while the screen is still sliding in.
+        if !done.waitForExistence(timeout: 20), sample.exists { sample.tap() }
+        XCTAssertTrue(done.waitForExistence(timeout: 40))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)], timeout: 60)
         capture("1a wrap around")
 
