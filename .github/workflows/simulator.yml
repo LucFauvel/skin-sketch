@@ -13,7 +13,7 @@ env:
 jobs:
   simulator-test:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'simulator'
-    runs-on: macos-26 # Intel runners are too slow for the simulator; tests time out before the app opens
+    runs-on: macos-26 # xcode-27 runners were never free; Apple requires Xcode 27 from April 2027
     timeout-minutes: 40
     env:
       SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro

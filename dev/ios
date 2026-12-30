@@ -1,0 +1,28 @@
+#!/bin/sh
+# Builds the app on Linux with xtool and runs it on an iPhone plugged in over USB.
+#   dev/ios login               sign in to Apple once (choose "API Key")
+#   dev/ios sdk ~/Xcode.xip     install Apple's SDK once, from the Xcode .xip
+#   dev/ios build               compile only
+#   dev/ios run                 compile, install and open on the iPhone
+#   dev/ios xtool <args>        anything else
+set -eu
+cd "$(dirname "$0")/.."
+state="${XDG_DATA_HOME:-$HOME/.local/share}/skin-sketch-dev" # Apple login and SDK, never in the repo
+mkdir -p "$state" && chmod 700 "$state"
+docker build -q -t skin-sketch-dev dev >/dev/null
+box() {
+  [ -t 0 ] && tty=-t || tty=
+  docker run --rm --init -i $tty -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e HOME=/state \
+    -v "$state:/state" -v "$PWD:/app" -w /app \
+    -v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule 'c 189:* rmw' $extra skin-sketch-dev "$@"
+}
+extra=
+cmd="${1:-run}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  login) box xtool auth login ;;
+  sdk) extra="-v $(realpath "$1"):/Xcode.xip:ro"; box xtool sdk install /Xcode.xip ;;
+  build) box xtool dev build "$@" ;;
+  run) box xtool dev run --usb "$@" ;;
+  xtool) box xtool "$@" ;;
+  *) sed -n '2,7p' "$0"; exit 2 ;;
+esac

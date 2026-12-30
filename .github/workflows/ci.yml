@@ -9,15 +9,11 @@ on:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 
-env:
-  BUILD: >-
-    -project SkinSketch.xcodeproj -scheme SkinSketch
-    COMPILER_INDEX_STORE_ENABLE=NO
-
+# Tests and compiles only. Publishing is the separate TestFlight workflow, started by hand from master.
 jobs:
   geometry:
     runs-on: ubuntu-latest
-    container: swift:6.1
+    container: swift:6.4
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path LimbKit
@@ -28,5 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: scripts/generate-project.sh
-      # The simulator build leaves out the scanning code, so compile for a real device too.
-      - run: xcodebuild build $BUILD -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+      - run: >
+          xcodebuild build -project SkinSketch.xcodeproj -scheme SkinSketch
+          -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO

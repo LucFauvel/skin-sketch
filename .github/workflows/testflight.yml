@@ -4,7 +4,7 @@ permissions: { contents: read }
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: macos-26 # xcode-27 runners were never free; Apple requires Xcode 27 from April 2027
     environment: TestFlight # holds the signing secrets
     timeout-minutes: 45
     steps:
